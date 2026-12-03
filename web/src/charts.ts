@@ -5,7 +5,7 @@
 import * as Plot from "@observablehq/plot";
 import type { Data, Indicator, Observation } from "./data";
 import { seriesFor } from "./data";
-import { describeFlags, formatValue } from "./format";
+import { describeFlags, formatDiff, formatValue } from "./format";
 import type { Tokens } from "./tokens";
 
 interface Segment {
@@ -81,11 +81,34 @@ export interface MainChartInput {
   indicator: Indicator;
   geo: string;
   countryName: string;
+  nameOf: Map<string, string>;
   width: number;
   t: Tokens;
+  /** Called with a country's geo code when its grey line is clicked. */
+  onSelect: (geo: string) => void;
 }
 
-export function mainChart({ data, indicator, geo, countryName, width, t }: MainChartInput): Element {
+type Named = Observation & { name: string };
+
+/**
+ * Hover and click on a Plot chart with a pointer tip: `pick` maps the pointed datum to a geo code
+ * (or null), `highlight` marks it, and a click on a picked datum calls onSelect.
+ */
+function makeSelectable(chart: Element, pick: (d: Named | null) => string | null, highlight: (geo: string | null) => void, onSelect: (geo: string) => void) {
+  let current: string | null = null;
+  chart.addEventListener("input", () => {
+    const next = pick((chart as Element & { value: Named | null }).value);
+    if (next === current) return;
+    current = next;
+    highlight(next);
+    (chart as SVGElement).style.cursor = next ? "pointer" : "";
+  });
+  chart.addEventListener("click", () => {
+    if (current) onSelect(current);
+  });
+}
+
+export function mainChart({ data, indicator, geo, countryName, nameOf, width, t, onSelect }: MainChartInput): Element {
   const all = data.observations.filter((o) => o.series === indicator.key);
   const country = seriesFor(data, indicator.key, geo);
   const eu = seriesFor(data, indicator.key, data.euGeo);
@@ -120,12 +143,14 @@ export function mainChart({ data, indicator, geo, countryName, width, t }: MainC
   }
   const marginRight = Math.ceil(Math.max(...ends.map((e) => textWidth(e.label, fontPx)), 40)) + 14;
 
-  const tipPoints = [
+  const tipPoints: Named[] = [
+    ...others.map((d) => ({ ...d, name: nameOf.get(d.geo) ?? d.geo })),
     ...country.map((d) => ({ ...d, name: countryName })),
     ...eu.map((d) => ({ ...d, name: "EU-27 average" })),
   ];
+  const otherGeos = [...new Set(others.map((o) => o.geo))];
 
-  return Plot.plot({
+  const chart = Plot.plot({
     width,
     height,
     marginTop,
@@ -138,7 +163,12 @@ export function mainChart({ data, indicator, geo, countryName, width, t }: MainC
     y: { label: indicator.unit, labelArrow: "none", domain: [0, yMax], ticks: narrow ? 4 : 6 },
     marks: [
       Plot.ruleY([0], { stroke: t.muted, strokeWidth: 1 }),
-      Plot.line(others, { x: "year", y: "value", z: "geo", stroke: t.context, strokeWidth: t.lineContext }),
+      // One mark per country, so a hovered line can be found by its class name
+      ...otherGeos.map((g) =>
+        Plot.line(others.filter((o) => o.geo === g), {
+          x: "year", y: "value", stroke: t.context, strokeWidth: t.lineContext, className: `ctx-line ctx-${g}`,
+        }),
+      ),
       ...seriesMarks(eu, t.eu, t.lineEu, sparse, t),
       ...seriesMarks(country, t.accent, t.lineCountry, sparse, t),
       ...ends.map((e, i) =>
@@ -147,13 +177,16 @@ export function mainChart({ data, indicator, geo, countryName, width, t }: MainC
           fill: e.color, fontWeight: e.weight, fontSize: t.fontSm,
         }),
       ),
-      Plot.tip(tipPoints, Plot.pointer({
+      Plot.tip(tipPoints, Plot.pointerX({
         x: "year",
         y: "value",
-        title: (d: Observation & { name: string }) =>
+        // Nearest year anywhere between two years, then the nearest line in that year
+        maxRadius: (width - 40 - marginRight) / Math.max(1, xMax - xMin),
+        title: (d: Named) =>
           `${d.name}, ${d.year}\n${formatValue(d.value)} (${indicator.unit})` +
           (d.flag ? `\nFlag: ${describeFlags(d.flag)}` : "") +
-          `\nDataset: ${d.dataset}`,
+          `\nDataset: ${d.dataset}` +
+          (d.geo !== geo && d.geo !== data.euGeo ? "\nClick to select this country" : ""),
         fontSize: t.fontSm,
         fill: t.bg,
         stroke: t.muted,
@@ -161,6 +194,21 @@ export function mainChart({ data, indicator, geo, countryName, width, t }: MainC
       })),
     ],
   });
+
+  makeSelectable(
+    chart,
+    (d) => (d && d.geo !== geo && d.geo !== data.euGeo ? d.geo : null),
+    (g) => {
+      chart.querySelector(".ctx-line.is-hovered")?.classList.remove("is-hovered");
+      if (!g) return;
+      const line = chart.querySelector(`.ctx-${g}`);
+      if (!line) return;
+      line.classList.add("is-hovered");
+      [...chart.querySelectorAll(".ctx-line")].pop()?.after(line); // draw it above the other grey lines
+    },
+    onSelect,
+  );
+  return chart;
 }
 
 export interface SmallChartInput {
@@ -197,4 +245,87 @@ export function smallChart({ data, indicator, geo, width, t }: SmallChartInput):
       ...seriesMarks(country, t.accent, t.lineCountry - 0.5, sparse, t),
     ],
   });
+}
+
+export interface RankChartInput {
+  /** One observation per country for a single year. */
+  rows: Observation[];
+  eu: Observation | undefined;
+  geo: string;
+  nameOf: Map<string, string>;
+  unit: string;
+  width: number;
+  t: Tokens;
+  onSelect: (geo: string) => void;
+}
+
+/** Every country's value in one year, highest first, against a rule at the EU-27 average. */
+export function rankChart({ rows, eu, geo, nameOf, unit, width, t, onSelect }: RankChartInput): Element {
+  const named: Named[] = [...rows].sort((a, b) => b.value - a.value).map((o) => ({ ...o, name: nameOf.get(o.geo) ?? o.geo }));
+  const fontPx = parseFloat(t.fontSm);
+  const rowHeight = 22;
+  const marginTop = 30;
+  const marginBottom = 36;
+  const marginLeft = Math.ceil(Math.max(...named.map((d) => textWidth(d.name, fontPx)))) + 12;
+  const xMax = niceMax([...named.map((d) => d.value), ...(eu ? [eu.value] : [])]);
+  const isSel = (d: Observation) => d.geo === geo;
+  const others = named.filter((d) => !isSel(d));
+  const selected = named.filter(isSel);
+  const dot = (list: Named[], color: string, r: number) => [
+    Plot.dot(list.filter((d) => !d.flag), { x: "value", y: "name", r, fill: color }),
+    Plot.dot(list.filter((d) => d.flag), { x: "value", y: "name", r: r + 0.5, fill: t.bg, stroke: color, strokeWidth: 1.5 }),
+  ];
+
+  const chart = Plot.plot({
+    width,
+    height: marginTop + marginBottom + rowHeight * named.length,
+    marginTop,
+    marginBottom,
+    marginLeft,
+    marginRight: 16,
+    style: baseStyle(t),
+    ariaLabel: `Every EU country's value, highest first, with the EU-27 average as a vertical rule`,
+    x: { label: unit, labelAnchor: "center", labelArrow: "none", domain: [0, xMax], ticks: width < 560 ? 4 : 8, grid: true },
+    y: { label: null, domain: named.map((d) => d.name), tickSize: 0, tickPadding: 8 },
+    marks: [
+      Plot.ruleX([0], { stroke: t.muted, strokeWidth: 1 }),
+      // Gap from the EU-27 average to each country
+      eu ? Plot.link(named, { x1: eu.value, x2: "value", y1: "name", y2: "name", stroke: t.context, strokeWidth: 2 }) : null,
+      eu ? Plot.ruleX([eu.value], { stroke: t.eu, strokeWidth: t.lineEu }) : null,
+      eu ? Plot.text([eu], {
+        x: "value", frameAnchor: "top", dy: -18, text: (d: Observation) => `EU-27 ${formatValue(d.value)}${d.flag ? ` (${d.flag})` : ""}`,
+        fill: t.eu, fontSize: t.fontSm, textAnchor: "middle",
+      }) : null,
+      ...dot(others, t.muted, 4),
+      ...dot(selected, t.accent, 6),
+      Plot.text(selected, {
+        x: "value", y: "name", text: (d: Observation) => formatValue(d.value), dx: 10, textAnchor: "start",
+        fill: t.accent, fontWeight: t.weightSemibold, fontSize: t.fontSm,
+      }),
+      Plot.tip(named, Plot.pointerY({
+        x: "value",
+        y: "name",
+        title: (d: Named) =>
+          `${d.name}: ${formatValue(d.value)}` +
+          (eu ? `\n${formatDiff(d.value - eu.value)} pp against the EU-27 average` : "") +
+          (d.flag ? `\nFlag: ${describeFlags(d.flag)}` : "") +
+          (d.geo !== geo ? "\nClick to select this country" : ""),
+        fontSize: t.fontSm,
+        fill: t.bg,
+        stroke: t.muted,
+        pathFilter: "none",
+      })),
+    ],
+  });
+
+  makeSelectable(chart, (d) => (d && d.geo !== geo ? d.geo : null), () => {}, onSelect);
+  // Bold the selected country's name on the axis
+  const selName = selected[0]?.name;
+  chart.querySelectorAll('g[aria-label="y-axis tick label"] text').forEach((n) => {
+    if (n.textContent === selName) {
+      n.setAttribute("font-weight", t.weightSemibold);
+      n.setAttribute("fill", t.accent);
+    }
+  });
+  return chart;
 }
