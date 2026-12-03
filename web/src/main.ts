@@ -1,5 +1,5 @@
 import "./style.css";
-import { isMethodChange, mainChart, smallChart } from "./charts";
+import { isMethodChange, mainChart, rankChart, smallChart } from "./charts";
 import type { Data, Indicator, Observation } from "./data";
 import { loadData, seriesFor } from "./data";
 import { describeFlags, flagName, flagNote, formatDate, formatDiff, formatValue } from "./format";
@@ -85,10 +85,15 @@ function main(data: Data) {
     url.searchParams.set("indicator", indicator.key);
     history.replaceState(null, "", url);
 
-    renderMain(data, indicator, geo, countryName, accessedText, t);
+    renderMain(data, indicator, geo, countryName, nameOf, select, accessedText, t);
     renderMultiples(data, geo, countryName, indicatorOf, accessedText, t);
-    renderTable(data, indicator, geo, nameOf, accessedText);
+    renderTable(data, indicator, geo, nameOf, select, accessedText, t);
   };
+  /** Selecting a country from a chart works like choosing it in the menu. */
+  function select(geo: string) {
+    countrySelect.value = geo;
+    render();
+  }
 
   countrySelect.addEventListener("change", render);
   indicatorSelect.addEventListener("change", render);
@@ -137,13 +142,13 @@ function renderHeadline(data: Data, indicator: Indicator, geo: string, countryNa
   box.replaceChildren(...parts);
 }
 
-function renderMain(data: Data, indicator: Indicator, geo: string, countryName: string, accessedText: string, t: ReturnType<typeof readTokens>) {
+function renderMain(data: Data, indicator: Indicator, geo: string, countryName: string, nameOf: Map<string, string>, onSelect: (geo: string) => void, accessedText: string, t: ReturnType<typeof readTokens>) {
   $("chart-title").textContent = `${indicator.label}: ${countryName} and the EU-27 average`;
   renderHeadline(data, indicator, geo, countryName);
   const container = $("main-chart");
-  container.replaceChildren(mainChart({ data, indicator, geo, countryName, width: container.clientWidth, t }));
+  container.replaceChildren(mainChart({ data, indicator, geo, countryName, nameOf, width: container.clientWidth, t, onSelect }));
   $("main-source").textContent =
-    `Unit: ${indicator.unit}. Faint grey lines: the other EU countries. Source: Eurostat, ${indicator.datasets.join(", ")} (accessed ${accessedText}).`;
+    `Unit: ${indicator.unit}. Faint grey lines: the other EU countries; point at one to see which, click it to select it. Source: Eurostat, ${indicator.datasets.join(", ")} (accessed ${accessedText}).`;
 
   // Flag note, generated from the flags and method changes in the two highlighted series
   const highlighted: [string, Observation[]][] = [
@@ -212,7 +217,7 @@ function renderMultiples(data: Data, geo: string, countryName: string, indicator
   $("multiples-source").textContent = `Source: Eurostat, ${datasets.join(", ")} (accessed ${accessedText}).`;
 }
 
-function renderTable(data: Data, indicator: Indicator, geo: string, nameOf: Map<string, string>, accessedText: string) {
+function renderTable(data: Data, indicator: Indicator, geo: string, nameOf: Map<string, string>, onSelect: (geo: string) => void, accessedText: string, t: ReturnType<typeof readTokens>) {
   const rows = data.observations.filter((o) => o.series === indicator.key);
   const euYears = rows.filter((o) => o.geo === data.euGeo).map((o) => o.year);
   const year = euYears.length ? Math.max(...euYears) : Math.max(...rows.map((o) => o.year));
@@ -223,12 +228,18 @@ function renderTable(data: Data, indicator: Indicator, geo: string, nameOf: Map<
 
   $("table-title").textContent = `Latest values, ${year}`;
   const lead = [
-    `${indicator.label}, all EU countries, highest first.`,
-    `Unit: ${indicator.unit}. Difference = country minus EU-27 average, in percentage points.`,
+    `${indicator.label}, all EU countries with a value, highest first.`,
+    `Unit: ${indicator.unit}. The vertical line is the EU-27 average; a grey line runs from it to each country.`,
+    "Hollow markers are flagged values. Click a country to select it.",
   ];
   if (eu?.flag) lead.push(`The EU-27 value for ${year} is flagged ${describeFlags(eu.flag)}.`);
-  if (missing.length) lead.push(`${missing.length} of ${missing.length + inYear.length} countries have no value for ${year}.`);
+  if (missing.length) {
+    lead.push(`No value for ${year}: ${missing.map((c) => c.name).join(", ")} (${missing.length} of ${missing.length + inYear.length} countries).`);
+  }
   $("table-lead").textContent = lead.join(" ");
+
+  const rank = $("rank-chart");
+  rank.replaceChildren(rankChart({ rows: inYear, eu, geo, nameOf, unit: indicator.unit, width: rank.clientWidth, t, onSelect }));
 
   const tbody = $("latest-table").querySelector("tbody")!;
   tbody.replaceChildren(
