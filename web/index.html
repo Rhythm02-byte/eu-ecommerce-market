@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>E-commerce in the EU, by country</title>
+    <meta name="description" content="How one EU country compares with the EU-27 average on e-commerce, year by year, with Eurostat's data-quality flags kept visible." />
+  </head>
+  <body>
+    <main class="page">
+      <header class="masthead">
+        <h1>E-commerce in the EU, by country</h1>
+        <p class="lead">
+          How one country compares with the EU-27 average, year by year, with Eurostat's data-quality flags kept visible.
+        </p>
+        <p class="meta" id="as-of"></p>
+      </header>
+
+      <form class="controls" id="controls" aria-label="Choose what to compare">
+        <div class="control">
+          <label for="country">Country</label>
+          <select id="country" name="country"></select>
+        </div>
+        <div class="control control-wide">
+          <label for="indicator">Indicator</label>
+          <select id="indicator" name="indicator"></select>
+        </div>
+      </form>
+
+      <section aria-labelledby="chart-title">
+        <h2 id="chart-title" class="chart-title"></h2>
+        <figure class="figure">
+          <div id="main-chart" class="chart"></div>
+          <figcaption class="source" id="main-source"></figcaption>
+        </figure>
+        <div class="flag-note" id="flag-note" aria-live="polite"></div>
+      </section>
+
+      <section aria-labelledby="multiples-title">
+        <h2 id="multiples-title"></h2>
+        <p class="section-lead">Each panel has its own scale. Hollow markers and dashed segments mean the same as above.</p>
+        <div id="multiples" class="multiples"></div>
+        <p class="source" id="multiples-source"></p>
+      </section>
+
+      <section aria-labelledby="table-title">
+        <h2 id="table-title"></h2>
+        <p class="section-lead" id="table-lead"></p>
+        <div class="table-wrap">
+          <table id="latest-table">
+            <thead>
+              <tr>
+                <th scope="col">Country</th>
+                <th scope="col" class="num">Value</th>
+                <th scope="col" class="num">EU-27</th>
+                <th scope="col" class="num">Difference (pp)</th>
+                <th scope="col">Flag</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="source" id="table-source"></p>
+      </section>
+
+      <section aria-labelledby="method-title" class="method">
+        <h2 id="method-title">Method and limits</h2>
+
+        <h3>Data</h3>
+        <p>
+          Eurostat, Digital economy and society statistics. Datasets: <span id="method-datasets"></span>.
+          Licence: <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0 (CC BY 4.0)</a>,
+          under <a href="https://ec.europa.eu/eurostat/about-us/policies/copyright">Eurostat's copyright notice</a>.
+          Nine indicators were selected; values and flags are otherwise unchanged.
+        </p>
+
+        <h3>How the pipeline works</h3>
+        <ol>
+          <li>Downloads the five datasets from the Eurostat API as TSV files.</li>
+          <li>Splits every cell into a value and its Eurostat flag, one row per value. Cells without a value are dropped.</li>
+          <li>Selects the nine indicators and loads a PostgreSQL star schema: one fact table (indicator, country, year, value, flag, dataset) and two dimension tables (country, indicator).</li>
+          <li>Exports the same three tables as CSVs. This page reads those CSVs directly; nothing is recalculated except the difference from the EU-27 average.</li>
+        </ol>
+
+        <h3>Data-quality checks</h3>
+        <ul>
+          <li>The build stops with an error if any indicator, country and year appears more than once.</li>
+          <li>Key results from the SQL queries were recomputed independently in pandas from the exported CSVs, and matched.</li>
+          <li>A pytest suite covers cell parsing, flag handling, joining the two surveys and the dimension tables, and runs in GitHub Actions on every push.</li>
+        </ul>
+
+        <h3>Known limits</h3>
+        <ul id="limits">
+          <li><strong>Breaks in the series.</strong> Eurostat changed its household survey in 2020. Changes across that point mix real movement with a change in method; this page draws those segments dashed.</li>
+          <li><strong>Shares, not money.</strong> The indicators are percentages of enterprises, turnover or people, not market size in euros.</li>
+          <li><strong>Larger enterprises only.</strong> Enterprise figures cover firms with 10 or more employees.</li>
+          <li><strong>Multiple answers.</strong> Shoppers can buy from several seller origins, so the origin shares don't add up to 100%.</li>
+        </ul>
+
+        <p>
+          Code, tests and the full write-up:
+          <a href="https://github.com/Rhythm02-byte/eu-ecommerce-market">GitHub repository</a> ·
+          <a href="https://github.com/Rhythm02-byte/eu-ecommerce-market#readme">README</a>
+        </p>
+      </section>
+
+      <footer class="footer" id="footer"></footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

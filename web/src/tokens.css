@@ -1,0 +1,49 @@
+/* Design tokens: every colour, font size and spacing value used on the page lives here.
+   The charts read the colour and type tokens at runtime (src/tokens.ts). */
+:root {
+  /* Colour. One accent only. Contrast on --color-bg noted per value. */
+  --color-bg: #ffffff;
+  --color-text: #1a1a1a;          /* 17.4:1 */
+  --color-text-muted: #595959;    /* 7.0:1, captions, axes, source lines */
+  --color-rule: #d9d9d9;          /* hairlines and table borders (non-text) */
+  --color-surface: #f4f4f4;       /* selected table row (contrast with text stays 16:1) */
+  --color-context: #d6d6d6;       /* other countries' lines (non-text, context only) */
+  --color-eu: #333333;            /* EU-27 average line and label, 12.6:1 */
+  --color-accent: #0072b2;        /* selected country, Okabe-Ito blue, 5.2:1, colour-blind safe */
+
+  /* Type: one family, size and weight carry the hierarchy */
+  --font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-size-xs: 0.75rem;   /* 12px: tick labels, source lines */
+  --font-size-sm: 0.875rem;  /* 14px: captions, table, notes */
+  --font-size-base: 1rem;    /* 16px: body */
+  --font-size-lg: 1.25rem;   /* 20px: section headings */
+  --font-size-xl: 1.75rem;   /* 28px: page title */
+  --font-weight-regular: 400;
+  --font-weight-semibold: 600;
+  --line-height-tight: 1.25;
+  --line-height-body: 1.5;
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2.5rem;
+  --space-7: 4rem;
+
+  /* Layout and details */
+  --max-width: 60rem;
+  --radius: 2px;
+  --border-width: 1px;
+  --focus-width: 2px;
+  --transition: 120ms ease-out;
+
+  /* Chart sizes (px, read by src/tokens.ts) */
+  --chart-height: 380;
+  --chart-height-narrow: 280;
+  --chart-small-height: 170;
+  --line-width-country: 2.5;
+  --line-width-eu: 1.75;
+  --line-width-context: 1;
+}
