@@ -64,6 +64,14 @@ function baseStyle(t: Tokens) {
   return { fontFamily: t.fontFamily, fontSize: t.fontXs, color: t.muted, background: "transparent", overflow: "visible" };
 }
 
+/** Whole-year ticks only (step 1, 2, 5 or 10), so a short series never repeats a year label. */
+function yearTicks(min: number, max: number, maxCount: number): number[] {
+  const step = [1, 2, 5, 10].find((s) => Math.floor(max / s) - Math.ceil(min / s) + 1 <= maxCount) ?? 10;
+  const out: number[] = [];
+  for (let y = Math.ceil(min / step) * step; y <= max; y += step) out.push(y);
+  return out;
+}
+
 function textWidth(s: string, fontPx: number): number {
   return s.length * fontPx * 0.58; // rough average glyph width for a system sans-serif
 }
@@ -87,6 +95,8 @@ export function mainChart({ data, indicator, geo, countryName, width, t }: MainC
   const height = narrow ? t.chartHeightNarrow : t.chartHeight;
   const fontPx = parseFloat(t.fontSm);
 
+  const xMin = Math.min(...all.map((o) => o.year));
+  const xMax = Math.max(...all.map((o) => o.year));
   const yMax = niceMax(all.map((o) => o.value));
   const marginTop = 28;
   const marginBottom = 40;
@@ -124,7 +134,7 @@ export function mainChart({ data, indicator, geo, countryName, width, t }: MainC
     marginRight,
     style: baseStyle(t),
     ariaLabel: `${indicator.label}: ${countryName} compared with the EU-27 average, by year`,
-    x: { label: "Year", labelAnchor: "center", labelArrow: "none", tickFormat: "d", ticks: narrow ? 4 : 8, domain: [Math.min(...all.map((o) => o.year)), Math.max(...all.map((o) => o.year))] },
+    x: { label: "Year", labelAnchor: "center", labelArrow: "none", tickFormat: "d", ticks: yearTicks(xMin, xMax, narrow ? 4 : 8), domain: [xMin, xMax] },
     y: { label: indicator.unit, labelArrow: "none", domain: [0, yMax], ticks: narrow ? 4 : 6 },
     marks: [
       Plot.ruleY([0], { stroke: t.muted, strokeWidth: 1 }),
@@ -179,7 +189,7 @@ export function smallChart({ data, indicator, geo, width, t }: SmallChartInput):
     marginRight: 12,
     style: baseStyle(t),
     ariaLabel: `${indicator.label}: selected country compared with the EU-27 average`,
-    x: { label: "Year", labelAnchor: "center", labelArrow: "none", tickFormat: "d", ticks: 3, domain: [Math.min(...years), Math.max(...years)] },
+    x: { label: "Year", labelAnchor: "center", labelArrow: "none", tickFormat: "d", ticks: yearTicks(Math.min(...years), Math.max(...years), 5), domain: [Math.min(...years), Math.max(...years)] },
     y: { label: indicator.unit, labelArrow: "none", domain: [0, niceMax(both.map((o) => o.value))], ticks: 3 },
     marks: [
       Plot.ruleY([0], { stroke: t.muted, strokeWidth: 1 }),

@@ -98,8 +98,48 @@ function main(data: Data) {
   render();
 }
 
+/**
+ * One-sentence result for the selection, computed from the CSV: the country's latest value,
+ * its gap to the EU-27 average in the same year, and its rank among countries with data that year.
+ */
+function renderHeadline(data: Data, indicator: Indicator, geo: string, countryName: string) {
+  const box = $("headline");
+  const pct = indicator.unit.startsWith("%") ? "%" : "";
+  const country = seriesFor(data, indicator.key, geo);
+  const eu = seriesFor(data, indicator.key, data.euGeo);
+  if (!country.length) {
+    const lastEu = eu[eu.length - 1];
+    box.replaceChildren(
+      `Eurostat has no data for ${countryName} on this indicator.`,
+      ...(lastEu ? [` The EU-27 average was ${formatValue(lastEu.value)}${pct} in ${lastEu.year}.`] : []),
+    );
+    return;
+  }
+  const latest = country[country.length - 1];
+  const euSame = eu.find((o) => o.year === latest.year);
+  const sameYear = data.observations.filter(
+    (o) => o.series === indicator.key && o.year === latest.year && o.geo !== data.euGeo,
+  );
+  const rank = 1 + sameYear.filter((o) => o.value > latest.value).length;
+
+  const parts: (Node | string)[] = [
+    `${countryName}, ${latest.year}: `,
+    el("strong", { className: "key-country", textContent: `${formatValue(latest.value)}${pct}` }),
+  ];
+  if (euSame) {
+    const diff = latest.value - euSame.value;
+    const gap = formatDiff(diff).replace(/^[+−]/, "");
+    const comparison = gap === "0.00" ? "the same as" : `${gap} percentage points ${diff > 0 ? "above" : "below"}`;
+    parts.push(`, ${comparison} the EU-27 average of ${formatValue(euSame.value)}${pct}`);
+  }
+  parts.push(`. Rank ${rank} of ${sameYear.length} EU countries with data that year (1 = highest).`);
+  if (latest.flag) parts.push(` Eurostat flags this value: ${describeFlags(latest.flag)}.`);
+  box.replaceChildren(...parts);
+}
+
 function renderMain(data: Data, indicator: Indicator, geo: string, countryName: string, accessedText: string, t: ReturnType<typeof readTokens>) {
   $("chart-title").textContent = `${indicator.label}: ${countryName} and the EU-27 average`;
+  renderHeadline(data, indicator, geo, countryName);
   const container = $("main-chart");
   container.replaceChildren(mainChart({ data, indicator, geo, countryName, width: container.clientWidth, t }));
   $("main-source").textContent =
