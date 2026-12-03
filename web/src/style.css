@@ -168,12 +168,6 @@ select:hover {
   display: block;
 }
 
-/* A grey line the pointer is on (set by charts.ts) */
-.chart .ctx-line.is-hovered path {
-  stroke: var(--color-text-muted);
-  stroke-width: var(--line-width-eu);
-}
-
 .flag-note {
   margin-top: var(--space-4);
   font-size: var(--font-size-sm);
@@ -227,23 +221,6 @@ select:hover {
 }
 
 /* Table */
-.table-details {
-  margin-top: var(--space-4);
-}
-
-.table-details summary {
-  cursor: pointer;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-accent);
-  padding: var(--space-2) 0;
-}
-
-.table-details summary:focus-visible {
-  outline: var(--focus-width) solid var(--color-accent);
-  outline-offset: var(--focus-width);
-}
-
 .table-wrap {
   overflow-x: auto;
 }
