@@ -150,6 +150,12 @@ select:hover {
   font-size: var(--font-size-lg);
 }
 
+.headline {
+  font-size: var(--font-size-base);
+  margin: var(--space-2) 0 0;
+  max-width: 44rem;
+}
+
 .figure {
   margin: var(--space-3) 0 0;
 }
