@@ -7,3 +7,8 @@ __pycache__/
 .idea/
 # Raw Eurostat downloads are large and re-downloaded by the pipeline
 data/
+
+# Dashboard (web/): dependencies, build output, and the CSVs copied from powerbi/ at build time
+web/node_modules/
+web/dist/
+web/public/data/

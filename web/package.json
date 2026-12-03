@@ -1,0 +1,24 @@
+{
+  "name": "eu-ecommerce-dashboard",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Static dashboard for the EU e-commerce star schema exported by the pipeline (../powerbi/*.csv)",
+  "scripts": {
+    "copy-data": "node scripts/copy-data.mjs",
+    "predev": "npm run copy-data",
+    "dev": "vite",
+    "prebuild": "npm run copy-data",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@observablehq/plot": "^0.6.19",
+    "d3-dsv": "^3.0.2"
+  },
+  "devDependencies": {
+    "@types/d3-dsv": "^3.0.7",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.1"
+  }
+}

@@ -95,6 +95,30 @@ Eurostat API (5 datasets, TSV)
 
 The star schema is exported to `powerbi/` as CSVs. [`docs/powerbi_guide.md`](docs/powerbi_guide.md) explains how to build the report: the relationships, the DAX measures (Germany, EU-27 average, gap, rank), and five pages. Power BI Desktop runs only on Windows, and the report file is not in the repo yet.
 
+## Dashboard
+
+[`web/`](web/) is a static one-page dashboard. A visitor picks a country and an indicator and sees how it compares with the EU-27 average over time. Values that Eurostat flags are drawn as hollow markers. Changes in method are drawn as dashed segments: either a break flag, or the 2020 switch to a new survey dataset.
+
+The page reads the star-schema CSVs from `powerbi/` and nothing else. It has no backend and no database. `web/scripts/copy-data.mjs` copies the CSVs into `web/public/data/` before every `dev` and `build` run, so the site always shows the latest pipeline export.
+
+```bash
+cd web
+npm install
+npm run dev       # local server with live reload
+npm run build     # type-check and build into web/dist
+npm run preview   # serve the built site locally
+```
+
+Dependencies:
+
+- `@observablehq/plot` draws the charts.
+- `d3-dsv` parses the CSVs.
+- `vite` and `typescript` are build tools only.
+
+All colours, font sizes and spacing are in [`web/src/tokens.css`](web/src/tokens.css).
+
+**Deploy on Vercel:** import the repository as a new project and keep the default settings. `vercel.json` at the repository root tells Vercel to install and build inside `web/` and to serve `web/dist`. After re-running the pipeline, commit the new `powerbi/*.csv` files, and Vercel rebuilds the site on push.
+
 ## Limits
 
 - **Breaks in the series.** Eurostat changed its household survey in 2020, and flags many 2021 values with "b". Changes across that point mix real movement with a change in method. Query 03 marks these periods, and the consumer charts show them.
@@ -134,5 +158,6 @@ sql/             schema and the four KPI queries
 powerbi/         star schema CSVs and sources, for Power BI
 results/         KPI results and charts
 docs/            Power BI build guide
+web/             static dashboard (Vite + Observable Plot), reads powerbi/*.csv
 tests/           pytest suite
 ```
